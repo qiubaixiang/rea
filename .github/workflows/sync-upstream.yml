@@ -1,0 +1,44 @@
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge upstream main
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/morluto/rea.git
+          git fetch upstream main
+          UP=upstream/main
+          if git merge-base --is-ancestor "$UP" HEAD; then
+            echo "Already up to date with upstream/main"
+            exit 0
+          fi
+          if git merge-base --is-ancestor HEAD "$UP"; then
+            git merge --ff-only "$UP"
+          else
+            git merge --no-edit "$UP"
+          fi
+          git push origin main
+          echo "Synced to $(git rev-parse --short HEAD)"
